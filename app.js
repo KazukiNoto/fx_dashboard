@@ -279,24 +279,36 @@ function renderGrid() {
   chartEl.replaceChildren(...PAIRS.map((pair) => createPane(pair, "grid")));
 }
 
-// 通貨ペアの下に並べる小さなチャート(S&P500・日経平均)。米国債の利回り・先物は、TradingView の埋め込みでは使えないため載せていない。ペアを切り替えても表示したままにする
+// 通貨ペアの下に並べる小さなチャート(S&P500・日経平均・日米金利)。ペアを切り替えても表示したままにする。
+// 国債利回りは、TradingView の埋め込みでは TVC:US10Y・TVC:JP10Y などの日中のデータが使えない
+// (「TradingView上でのみ利用可能」と出る)。埋め込みで出せるのは FRED の公表値だけなので、
+// 米10年は日次(前営業日まで)、日本は月次の長期金利(OECD)を載せる。FRED は日足以上の時間足しか使えない
 const MARKETS = [
-  { label: "S&P500", symbol: "FOREXCOM:SPXUSD" },
-  { label: "日経平均", symbol: "OANDA:JP225USD" },
+  { label: "S&P500", symbol: "FOREXCOM:SPXUSD", interval: "15" },
+  { label: "日経平均", symbol: "OANDA:JP225USD", interval: "15" },
+  { label: "米10年債利回り", symbol: "FRED:DGS10", interval: "D", note: "日次" },
+  { label: "日本 長期金利(10年)", symbol: "FRED:IRLTLT01JPM156N", interval: "M", note: "月次" },
 ];
 
 const marketsEl = document.getElementById("markets");
 
 function renderMarkets() {
   marketsEl.replaceChildren(
-    ...MARKETS.map(({ label, symbol }) => {
+    ...MARKETS.map(({ label, symbol, interval, note }) => {
       const container = document.createElement("div");
       container.className = "tradingview-widget-container market";
-      container.setAttribute("aria-label", label);
-      container.title = label;
+      container.setAttribute("aria-label", note ? `${label}(${note})` : label);
+      container.title = note ? `${label}(${note}の公表値)` : label;
       const widget = document.createElement("div");
       widget.className = "tradingview-widget-container__widget";
       container.append(widget);
+      if (note) {
+        // リアルタイムではないことが分かるよう、右上に「日次」「月次」を重ねる
+        const badge = document.createElement("span");
+        badge.className = "market-note";
+        badge.textContent = note;
+        container.append(badge);
+      }
 
       const script = document.createElement("script");
       // ミニチャート(数字が大きい)ではなく、グラフが主役の小さなチャートにする
@@ -306,7 +318,7 @@ function renderMarkets() {
       script.textContent = JSON.stringify({
         autosize: true,
         symbol,
-        interval: "15",
+        interval,
         timezone: "Asia/Tokyo",
         theme: darkQuery.matches ? "dark" : "light",
         style: "3", // エリアチャート
@@ -678,6 +690,127 @@ discordToggle.addEventListener("click", () => setDiscord(discordEl.hidden));
 try {
   if (localStorage.getItem(DISCORD_KEY + ":on") === "1") setDiscord(true);
 } catch {}
+
+// 右側の「経済指標・テクニカル判定」パネル(TradingView 公式の埋め込みウィジェット)。
+// 上: 表示中の通貨ペアの買い・売り判定メーター(4ペア表示では USD/JPY)。下: 米国・日本の経済指標カレンダー。
+// 開いている間だけ読み込む。保存した設定がなければ、広い画面では開き、狭い画面(スマホ)では閉じておく
+const INSIGHTS_KEY = "fx-dashboard:insights";
+const insightsEl = document.getElementById("insights");
+const insightsToggle = document.getElementById("insights-toggle");
+const insightsState = document.getElementById("insights-state");
+const technicalsEl = document.getElementById("technicals");
+const calendarEl = document.getElementById("calendar");
+const narrowQuery = window.matchMedia("(max-width: 700px)"); // パネルが画面に重なる幅(style.css と合わせる)
+let shownTechnicals = null; // 表示中の判定メーターの「シンボル/テーマ」。同じなら作り直さない
+
+function insightsWanted() {
+  try {
+    const saved = localStorage.getItem(INSIGHTS_KEY);
+    if (saved === "1" || saved === "0") return saved === "1";
+  } catch {}
+  return !narrowQuery.matches;
+}
+
+// TradingView の埋め込みウィジェットを1つ作る(読み込み失敗時は再読み込みボタンを出す)
+function createWidget(src, config, retry) {
+  const container = document.createElement("div");
+  container.className = "tradingview-widget-container";
+  const widget = document.createElement("div");
+  widget.className = "tradingview-widget-container__widget";
+  container.append(widget);
+  const script = document.createElement("script");
+  script.src = src;
+  script.async = true;
+  script.textContent = JSON.stringify(config);
+  container.append(script);
+  watchLoad(container, script, retry);
+  return container;
+}
+
+function renderTechnicals(force = false) {
+  if (insightsEl.hidden) return;
+  const pair = shownLayout === "grid" ? PAIRS[0] : currentPair();
+  const theme = darkQuery.matches ? "dark" : "light";
+  const key = `${pair.symbol}/${theme}`;
+  if (!force && key === shownTechnicals) return; // 時間足の切り替えなどでは読み込み直さない
+  shownTechnicals = key;
+  technicalsEl.replaceChildren(
+    createWidget(
+      "https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js",
+      {
+        interval: "15m",
+        width: "100%",
+        height: "100%",
+        isTransparent: true,
+        symbol: pair.symbol,
+        showIntervalTabs: true, // 1分〜1か月の時間足を切り替えられる
+        displayMode: "single",
+        locale: "ja",
+        colorTheme: theme,
+      },
+      () => renderTechnicals(true)
+    )
+  );
+}
+
+function renderCalendar() {
+  if (insightsEl.hidden) return;
+  calendarEl.replaceChildren(
+    createWidget(
+      "https://s3.tradingview.com/external-embedding/embed-widget-events.js",
+      {
+        colorTheme: darkQuery.matches ? "dark" : "light",
+        isTransparent: true,
+        width: "100%",
+        height: "100%",
+        locale: "ja",
+        importanceFilter: "0,1", // 重要度 中・高(低は穀物の輸出統計なども混ざり多すぎるため外す)
+        countryFilter: "us,jp",
+      },
+      renderCalendar
+    )
+  );
+}
+
+function setInsights(on, save = true) {
+  insightsEl.hidden = !on;
+  insightsToggle.setAttribute("aria-pressed", String(on));
+  insightsState.textContent = on ? "オン" : "オフ";
+  document.documentElement.toggleAttribute("data-insights", on);
+  if (save) {
+    try { localStorage.setItem(INSIGHTS_KEY, on ? "1" : "0"); } catch {}
+  }
+  shownTechnicals = null;
+  if (on) {
+    // 狭い画面では Discord と同じ場所に重なるので、片方だけを出す
+    if (narrowQuery.matches && !discordEl.hidden) setDiscord(false);
+    renderTechnicals();
+    renderCalendar();
+  } else {
+    technicalsEl.replaceChildren();
+    calendarEl.replaceChildren();
+  }
+}
+
+insightsToggle.addEventListener("click", () => setInsights(insightsEl.hidden));
+// 通貨ペアやレイアウトが変わったら、判定メーターのペアを合わせる(update() の後に走るよう、ここで登録する)
+window.addEventListener("hashchange", () => renderTechnicals());
+window.addEventListener("resize", () => renderTechnicals());
+layoutSelect.addEventListener("change", () => renderTechnicals());
+discordToggle.addEventListener("click", () => {
+  if (narrowQuery.matches && !discordEl.hidden && !insightsEl.hidden) setInsights(false);
+});
+darkQuery.addEventListener("change", () => {
+  renderTechnicals();
+  renderCalendar();
+});
+setInsights(insightsWanted(), false);
+
+// 狭い画面でパネルをヘッダーの真下に重ねるため、ヘッダーの高さ(段数で変わる)を CSS に渡す
+const headerEl = document.querySelector("header");
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty("--header-h", `${headerEl.offsetHeight}px`);
+}).observe(headerEl);
 
 // PWA: Service Worker を登録(インストール可能にする)
 if ("serviceWorker" in navigator) {

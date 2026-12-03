@@ -39,6 +39,11 @@
             <option value="grid">4ペア</option>
           </select>
         </label>
+        <button id="insights-toggle" type="button" aria-pressed="false" aria-controls="insights">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14zM7 12h5v5H7z"/></svg>
+          <span class="menu-label">経済指標・判定</span>
+          <span class="menu-state" id="insights-state">オフ</span>
+        </button>
         <button id="discord-toggle" type="button" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>
           <span class="menu-label">Discord</span>
@@ -54,8 +59,12 @@
   <div id="content">
   <main>
     <div id="chart" class="tradingview-widget-container"></div>
-    <section id="markets" aria-label="S&P500・日経平均"></section>
+    <section id="markets" aria-label="S&P500・日経平均・日米金利"></section>
   </main>
+  <aside id="insights" aria-label="テクニカル判定と経済指標カレンダー" hidden>
+    <div id="technicals"></div>
+    <div id="calendar"></div>
+  </aside>
   <aside id="discord" aria-label="Discord" hidden></aside>
   </div>
   <script src="app.js"></script>

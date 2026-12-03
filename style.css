@@ -141,6 +141,43 @@ main {
   border: 0;
 }
 
+/* 右側の「経済指標・テクニカル判定」パネル。上に判定メーター、下に経済指標カレンダー */
+#insights {
+  flex: none;
+  width: min(360px, 36vw);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto; /* 縦が短い画面では、カレンダーをスクロールで下に出す */
+  background: var(--bg);
+}
+
+#insights[hidden] { display: none; }
+
+#technicals,
+#calendar {
+  position: relative; /* 読み込み失敗の表示を重ねる */
+  flex: none;
+}
+
+#technicals { height: 400px; } /* メーターと時間足のタブ、売り・中立・買いの数が収まる高さ */
+
+#calendar {
+  flex: 1;
+  min-height: 320px;
+}
+
+#insights .tradingview-widget-container,
+#insights .tradingview-widget-container__widget {
+  height: 100%;
+  width: 100%;
+}
+
+@media (max-width: 700px) {
+  /* 狭い画面ではヘッダーのすぐ下から画面いっぱいに重ねる(ヘッダーの高さは app.js が --header-h に入れる) */
+  #insights { position: fixed; inset: var(--header-h, 56px) 0 0 0; width: auto; z-index: 15; }
+}
+
 #discord form { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 #discord input, #discord button { font: inherit; padding: 8px; }
 
@@ -175,6 +212,28 @@ main {
 
 #markets .market {
   position: relative; /* 読み込み失敗の表示を重ねる */
+}
+
+/* 日米金利の「日次」「月次」(リアルタイムではないことの目印) */
+.market-note {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--muted);
+  font-size: 0.7rem;
+  pointer-events: none;
+}
+
+/* 狭い画面では4つを1行に詰め込まず、横スクロールで見る */
+@media (max-width: 600px) {
+  #markets {
+    grid-auto-columns: minmax(150px, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
 }
 
 #markets .market,
@@ -406,6 +465,7 @@ main {
 }
 
 .menu-state {
+  white-space: nowrap;
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--muted);
