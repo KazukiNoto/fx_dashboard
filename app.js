@@ -279,13 +279,76 @@ function renderGrid() {
   chartEl.replaceChildren(...PAIRS.map((pair) => createPane(pair, "grid")));
 }
 
-// 通貨ペアの下に並べる小さなチャート(S&P500・日経平均)。米国債の利回り・先物は、TradingView の埋め込みでは使えないため載せていない。ペアを切り替えても表示したままにする
+// 通貨ペアの下に並べる小さなチャート(S&P500・日経平均と、ドルと円の強さ)。米国債の利回り・先物は、TradingView の埋め込みでは使えないため載せていない。ペアを切り替えても表示したままにする
 const MARKETS = [
   { label: "S&P500", symbol: "FOREXCOM:SPXUSD" },
   { label: "日経平均", symbol: "OANDA:JP225USD" },
 ];
 
 const marketsEl = document.getElementById("markets");
+
+// ドルと円の強さ: ドル指数(DXY)と円指数(JXY)の直近1か月の変化率(%)を重ねる。上にある方が強い。
+// 2本の比較と変化率の目盛りは、TradingView の「シンボル概要」ウィジェットの比較機能を使う
+const STRENGTH = {
+  label: "ドルと円の強さ(1か月の変化率)",
+  usd: { label: "ドル指数", symbol: "TVC:DXY", color: "#2962ff" },
+  jpy: { label: "円指数", symbol: "TVC:JXY", color: "#f23645" },
+};
+
+function createStrengthChart() {
+  const container = document.createElement("div");
+  container.className = "tradingview-widget-container market";
+  container.setAttribute("aria-label", STRENGTH.label);
+  container.title = STRENGTH.label;
+  const widget = document.createElement("div");
+  widget.className = "tradingview-widget-container__widget";
+  container.append(widget);
+
+  const script = document.createElement("script");
+  script.src =
+    "https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js";
+  script.async = true;
+  script.textContent = JSON.stringify({
+    symbols: [[STRENGTH.usd.label, `${STRENGTH.usd.symbol}|1M`]],
+    compareSymbol: {
+      symbol: STRENGTH.jpy.symbol,
+      lineColor: STRENGTH.jpy.color,
+      lineWidth: 2,
+    },
+    chartOnly: true,
+    autosize: true,
+    width: "100%",
+    height: "100%",
+    locale: "ja",
+    colorTheme: darkQuery.matches ? "dark" : "light",
+    isTransparent: true,
+    showVolume: false,
+    showMA: false,
+    scalePosition: "right",
+    scaleMode: "Percentage", // 期間の始めを 0% とした変化率
+    chartType: "line",
+    lineColor: STRENGTH.usd.color,
+    lineWidth: 2,
+    dateRanges: ["1m|240"], // 1か月を4時間足で
+  });
+  container.append(script);
+  watchLoad(container, script, () =>
+    container.replaceWith(createStrengthChart())
+  );
+
+  // どちらの線がドルか円かを左上に重ねて示す
+  const legend = document.createElement("div");
+  legend.className = "strength-legend";
+  legend.setAttribute("aria-hidden", "true");
+  for (const { label, color } of [STRENGTH.usd, STRENGTH.jpy]) {
+    const item = document.createElement("span");
+    item.style.setProperty("--line", color);
+    item.textContent = label;
+    legend.append(item);
+  }
+  container.append(legend);
+  return container;
+}
 
 function renderMarkets() {
   marketsEl.replaceChildren(
@@ -320,7 +383,8 @@ function renderMarkets() {
       container.append(script);
       watchLoad(container, script, renderMarkets);
       return container;
-    })
+    }),
+    createStrengthChart()
   );
 }
 
