@@ -183,31 +183,6 @@ main {
   width: 100%;
 }
 
-/* ドルと円の強さ: どちらの線がドルか円かの凡例(左上に重ねる) */
-.strength-legend {
-  position: absolute;
-  top: 4px;
-  left: 6px;
-  z-index: 1;
-  display: flex;
-  gap: 8px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-  font-size: 0.7rem;
-  pointer-events: none; /* 下のチャートの操作を邪魔しない */
-}
-
-.strength-legend span::before {
-  content: "";
-  display: inline-block;
-  width: 10px;
-  height: 2px;
-  margin-right: 4px;
-  vertical-align: middle;
-  background: var(--line);
-}
-
 /* 上下2枚のチャートは残りの高さを等分し、下の米金利などと合わせて一画面に収める。
    極端に低い画面だけ、潰れないよう最低の高さを守って main をスクロールさせる */
 #chart {
